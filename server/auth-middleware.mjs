@@ -17,3 +17,14 @@ export const requireAuthenticatedUser = (authStore) => (req, res, next) => {
     })
     .catch(next)
 }
+
+export const requireRole =
+  (...roles) =>
+  (req, res, next) => {
+    if (!roles.includes(req.authenticatedUser?.role)) {
+      return res
+        .status(403)
+        .json({ message: "Энэ үйлдлийг хийх эрх танд алга." })
+    }
+    return next()
+  }

@@ -1,5 +1,6 @@
 import crypto from "node:crypto"
 import { requireAuthenticatedUser } from "./auth-middleware.mjs"
+import { createRentalStore, makeNotification } from "./rental-store.mjs"
 
 const validDate = (value) =>
   typeof value === "string" &&
@@ -74,10 +75,15 @@ const validateBooking = (body, equipment) => {
 
 export const registerBookingRoutes = (
   app,
-  { pool, authStore, equipment, memoryStore = false },
+  {
+    pool,
+    authStore,
+    equipment,
+    memoryStore = false,
+    rentalStore = createRentalStore({ pool, memoryStore }),
+  },
 ) => {
   const requireUser = requireAuthenticatedUser(authStore)
-  const memoryBookings = new Map()
   const memoryLocations = new Map()
 
   app.get("/api/worksite-location", requireUser, async (req, res, next) => {
@@ -196,80 +202,52 @@ export const registerBookingRoutes = (
       createdAt: new Date().toISOString(),
     }
 
-    try {
-      if (pool) {
-        const saved = await pool.query(
-          `INSERT INTO equipment_bookings
-            (id, user_id, equipment_id, start_date, end_date, start_time, end_time,
-             rental_days, worksite_address, latitude, longitude, notes, status)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-           RETURNING created_at AS "createdAt"`,
-          [
-            booking.id,
-            booking.userId,
-            booking.equipmentId,
-            booking.startDate,
-            booking.endDate,
-            booking.startTime,
-            booking.endTime,
-            booking.rentalDays,
-            booking.worksiteAddress,
-            booking.coordinates.latitude,
-            booking.coordinates.longitude,
-            booking.notes,
-            booking.status,
-          ],
-        )
-        booking.createdAt = saved.rows[0].createdAt
-      } else if (memoryStore) {
-        const bookings = memoryBookings.get(booking.userId) ?? []
-        bookings.unshift(booking)
-        memoryBookings.set(booking.userId, bookings)
-      } else {
-        return res
-          .status(503)
-          .json({ message: "Захиалгын сан тохируулагдаагүй байна." })
-      }
+    if (!rentalStore) {
+      return res
+        .status(503)
+        .json({ message: "Захиалгын сан тохируулагдаагүй байна." })
+    }
 
-      return res.status(201).json({ booking })
+    try {
+      const saved = await rentalStore.createBooking(booking)
+      if (saved.conflict) {
+        return res.status(409).json({
+          message:
+            "Энэ хугацаанд төхөөрөмж захиалагдсан байна. Өөр огноо сонгоно уу.",
+        })
+      }
+      await rentalStore.addNotification(
+        makeNotification({
+          role: "manager",
+          title: "Шинэ захиалгын хүсэлт",
+          meta: `${result.booking.equipmentName} · ${booking.startDate} – ${booking.endDate}`,
+          type: "calendar",
+        }),
+      )
+      return res.status(201).json({
+        booking: { ...saved.booking, equipmentName: result.booking.equipmentName },
+      })
     } catch (error) {
       return next(error)
     }
   })
 
   app.get("/api/bookings", requireUser, async (req, res, next) => {
-    try {
-      if (pool) {
-        const result = await pool.query(
-          `SELECT id, equipment_id AS "equipmentId", start_date AS "startDate",
-                  end_date AS "endDate", start_time AS "startTime", end_time AS "endTime",
-                  rental_days AS "rentalDays", worksite_address AS "worksiteAddress",
-                  latitude, longitude, notes, status, created_at AS "createdAt"
-           FROM equipment_bookings
-           WHERE user_id = $1
-           ORDER BY created_at DESC
-           LIMIT 50`,
-          [req.authenticatedUser.id],
-        )
-        return res.json({
-          items: result.rows.map(({ latitude, longitude, ...booking }) => ({
-            ...booking,
-            coordinates: { latitude, longitude },
-          })),
-        })
-      }
-      if (memoryStore) {
-        return res.json({
-          items: memoryBookings.get(req.authenticatedUser.id) ?? [],
-        })
-      }
+    if (!rentalStore) {
       return res
         .status(503)
         .json({ message: "Захиалгын сан тохируулагдаагүй байна." })
+    }
+    try {
+      return res.json({
+        items: await rentalStore.listBookingsForUser(req.authenticatedUser.id),
+      })
     } catch (error) {
       return next(error)
     }
   })
+
+  return { rentalStore }
 }
 
 export const initializeBookingStore = async (pool) => {

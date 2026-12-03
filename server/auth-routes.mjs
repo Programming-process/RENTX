@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { promisify } from "node:util";
+import { requireAuthenticatedUser, requireRole } from "./auth-middleware.mjs";
 
 const scrypt = promisify(crypto.scrypt);
 const verificationLifetimeMs = 10 * 60 * 1000;
@@ -58,10 +59,87 @@ const createVerification = async (store, email, purpose, payload) => {
 const isValidPassword = (password) =>
   typeof password === "string" && password.length >= 8;
 
+export const staffRoles = ["admin", "manager", "fixer"];
+
+/**
+ * Creates the first administrator from ADMIN_EMAIL / ADMIN_PASSWORD so that
+ * staff accounts can be created through the API. Public sign-up only ever
+ * produces renter accounts.
+ */
+export const ensureBootstrapAdmin = async (store, env = process.env) => {
+  const email = normalizeEmail(env.ADMIN_EMAIL);
+  if (!email || !env.ADMIN_PASSWORD) return null;
+  if (!validEmail.test(email) || !isValidPassword(env.ADMIN_PASSWORD)) {
+    throw new Error(
+      "ADMIN_EMAIL must be a valid email and ADMIN_PASSWORD at least 8 characters.",
+    );
+  }
+  if (await store.findUserByEmail(email)) return null;
+  const { hash, salt } = await hashSecret(env.ADMIN_PASSWORD);
+  return store.createUser({
+    id: crypto.randomUUID(),
+    name: env.ADMIN_NAME?.trim() || "Администратор",
+    company: "RentTrack",
+    phone: normalizePhone(env.ADMIN_PHONE) || "00000000",
+    email,
+    role: "admin",
+    passwordHash: hash,
+    passwordSalt: salt,
+  });
+};
+
 export const registerAuthRoutes = (
   app,
   { store, sendVerificationCode, exposeVerificationCode = false },
 ) => {
+  app.post(
+    "/api/admin/users",
+    requireAuthenticatedUser(store),
+    requireRole("admin"),
+    asyncRoute(async (req, res) => {
+      const { name, company, phone, email, password, role } = req.body ?? {};
+      const normalizedEmail = normalizeEmail(email);
+      const normalizedPhone = normalizePhone(phone);
+
+      if (!staffRoles.includes(role)) {
+        return invalidInput(res, "Эрх нь admin, manager эсвэл fixer байна.");
+      }
+      if (typeof name !== "string" || name.trim().length < 2) {
+        return invalidInput(res, "Нэрээ зөв оруулна уу.");
+      }
+      if (!validEmail.test(normalizedEmail)) {
+        return invalidInput(res, "Имэйл хаягаа зөв оруулна уу.");
+      }
+      if (normalizedPhone.length < 7 || normalizedPhone.length > 15) {
+        return invalidInput(res, "Утасны дугаараа зөв оруулна уу.");
+      }
+      if (!isValidPassword(password)) {
+        return invalidInput(res, "Нууц үг дор хаяж 8 тэмдэгт байх ёстой.");
+      }
+
+      const { hash, salt } = await hashSecret(password);
+      const user = await store.createUser({
+        id: crypto.randomUUID(),
+        name: name.trim(),
+        company:
+          typeof company === "string" && company.trim()
+            ? company.trim()
+            : "RentTrack",
+        phone: normalizedPhone,
+        email: normalizedEmail,
+        role,
+        passwordHash: hash,
+        passwordSalt: salt,
+      });
+      if (!user) {
+        return res
+          .status(409)
+          .json({ message: "Энэ имэйл хаяг бүртгэлтэй байна." });
+      }
+      return res.status(201).json({ user: publicUser(user) });
+    }),
+  );
+
   app.post(
     "/api/auth/register/request-code",
     asyncRoute(async (req, res) => {

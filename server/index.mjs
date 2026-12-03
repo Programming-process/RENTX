@@ -5,7 +5,7 @@ import cors from "cors"
 import express from "express"
 import nodemailer from "nodemailer"
 import pg from "pg"
-import { registerAuthRoutes } from "./auth-routes.mjs"
+import { ensureBootstrapAdmin, registerAuthRoutes } from "./auth-routes.mjs"
 import {
   createMemoryAuthStore,
   createPostgresAuthStore,
@@ -23,6 +23,12 @@ import {
   initializeSearchHistoryStore,
   registerSearchHistoryRoutes,
 } from "./search-history.mjs"
+import { createRentalStore } from "./rental-store.mjs"
+import {
+  qrCodeFor,
+  registerRentalRoutes,
+  runRentalReminders,
+} from "./rental-routes.mjs"
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -123,6 +129,10 @@ const equipment = [
   },
 ]
 
+for (const item of equipment) item.qrCode = qrCodeFor(item.id)
+
+const rentalStore = createRentalStore({ pool, memoryStore })
+
 const { equipmentWithPhotoUrls } = registerEquipmentPhotoRoutes(app, {
   equipment,
   pool,
@@ -130,7 +140,14 @@ const { equipmentWithPhotoUrls } = registerEquipmentPhotoRoutes(app, {
   memoryStore,
 })
 registerSearchHistoryRoutes(app, { pool, authStore, memoryStore })
-registerBookingRoutes(app, { pool, authStore, equipment, memoryStore })
+registerBookingRoutes(app, {
+  pool,
+  authStore,
+  equipment,
+  memoryStore,
+  rentalStore,
+})
+registerRentalRoutes(app, { store: rentalStore, authStore, equipment })
 registerEquipmentLocationRoutes(app, {
   pool,
   authStore,
@@ -321,7 +338,35 @@ const startServer = async () => {
     await initializeEquipmentLocationStore(pool)
     await initializeSearchHistoryStore(pool)
     await initializeBookingStore(pool)
+    const registry = await rentalStore.initialize(equipment)
+    for (const row of registry) {
+      const item = equipment.find((entry) => entry.id === row.id)
+      if (item) {
+        Object.assign(item, { status: row.status, qrCode: row.qrCode })
+      } else {
+        equipment.push({
+          ...row,
+          meta: row.id,
+          assignee: "",
+          tenant: "",
+          due: "",
+          telemetry: { vibration: null, temperature: null, rpm: null },
+          live: false,
+        })
+      }
+    }
   }
+  const admin = await ensureBootstrapAdmin(authStore)
+  if (admin) console.log(`Created administrator ${admin.email}`)
+
+  const runHousekeeping = () =>
+    Promise.all([
+      authStore.deleteExpiredSessions(),
+      rentalStore ? runRentalReminders(rentalStore, equipment) : null,
+    ]).catch((error) => console.error("Housekeeping failed", error))
+  runHousekeeping()
+  setInterval(runHousekeeping, 60 * 60 * 1000).unref()
+
   const host = localMemoryStore ? "127.0.0.1" : "0.0.0.0"
   return app.listen(port, host, () => {
     console.log(`Ops backend listening on http://${host}:${port}`)

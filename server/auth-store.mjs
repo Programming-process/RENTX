@@ -14,7 +14,7 @@ export const createPostgresAuthStore = (pool) => ({
         company TEXT NOT NULL,
         phone TEXT NOT NULL,
         email TEXT NOT NULL UNIQUE,
-        role TEXT NOT NULL CHECK (role IN ('manager', 'fixer', 'renter')),
+        role TEXT NOT NULL CHECK (role IN ('admin', 'manager', 'fixer', 'renter')),
         password_hash TEXT NOT NULL,
         password_salt TEXT NOT NULL,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -37,7 +37,40 @@ export const createPostgresAuthStore = (pool) => ({
       );
       CREATE INDEX IF NOT EXISTS email_verification_codes_lookup_idx
         ON email_verification_codes(email, purpose, created_at DESC);
+      CREATE INDEX IF NOT EXISTS auth_sessions_user_idx
+        ON auth_sessions(user_id);
+      ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+      ALTER TABLE users ADD CONSTRAINT users_role_check
+        CHECK (role IN ('admin', 'manager', 'fixer', 'renter'));
+      DELETE FROM auth_sessions WHERE expires_at <= NOW();
     `);
+  },
+
+  async createUser(user) {
+    const result = await pool.query(
+      `INSERT INTO users (id, name, company, phone, email, role, password_hash, password_salt)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       ON CONFLICT (email) DO NOTHING
+       RETURNING id, name, company, phone, email, role`,
+      [
+        user.id,
+        user.name,
+        user.company,
+        user.phone,
+        user.email,
+        user.role,
+        user.passwordHash,
+        user.passwordSalt,
+      ],
+    );
+    return result.rows[0] ?? null;
+  },
+
+  async deleteExpiredSessions() {
+    const result = await pool.query(
+      `DELETE FROM auth_sessions WHERE expires_at <= NOW()`,
+    );
+    return result.rowCount;
   },
 
   async createVerificationCode({
@@ -267,6 +300,24 @@ export const createMemoryAuthStore = () => {
     },
     async findUserByEmail(email) {
       return [...users.values()].find((user) => user.email === email) ?? null;
+    },
+    async createUser(user) {
+      if ([...users.values()].some((saved) => saved.email === user.email)) {
+        return null;
+      }
+      users.set(user.id, { ...user });
+      const { passwordHash, passwordSalt, ...publicFields } = user;
+      return publicFields;
+    },
+    async deleteExpiredSessions() {
+      let removed = 0;
+      for (const [hash, session] of sessions) {
+        if (session.expiresAt <= Date.now()) {
+          sessions.delete(hash);
+          removed += 1;
+        }
+      }
+      return removed;
     },
     async createSession(tokenHash, userId, expiresAt) {
       sessions.set(tokenHash, { userId, expiresAt });

@@ -253,10 +253,7 @@ describe("Rental operations API", { concurrency: false }, () => {
         }),
       ),
     )
-    assert.deepEqual(
-      racing.map((result) => result.status).sort(),
-      [201, 409],
-    )
+    assert.deepEqual(racing.map((result) => result.status).sort(), [201, 409])
 
     const availability = await call(
       "/api/equipment/GEN-0162/availability",
@@ -268,17 +265,25 @@ describe("Rental operations API", { concurrency: false }, () => {
       endDate: "2026-11-27",
       status: "requested",
     })
-    const missing = await call("/api/equipment/NOPE/availability", tokens.renter)
+    const missing = await call(
+      "/api/equipment/NOPE/availability",
+      tokens.renter,
+    )
     assert.equal(missing.status, 404)
 
     const managerFeed = await call("/api/me/notifications", tokens.manager)
     assert.ok(
-      managerFeed.data.items.some((item) => item.title === "Шинэ захиалгын хүсэлт"),
+      managerFeed.data.items.some(
+        (item) => item.title === "Шинэ захиалгын хүсэлт",
+      ),
     )
   })
 
   it("lets managers approve or reject requested bookings (FR-14)", async () => {
-    const list = await call("/api/manage/bookings?status=requested", tokens.manager)
+    const list = await call(
+      "/api/manage/bookings?status=requested",
+      tokens.manager,
+    )
     assert.equal(list.status, 200)
     assert.ok(list.data.items.length >= 1)
 
@@ -323,7 +328,10 @@ describe("Rental operations API", { concurrency: false }, () => {
   })
 
   it("checks equipment out only with a photo and checklist (FR-15, TC-16)", async () => {
-    const scan = await call(`/api/scan/${encodeURIComponent("RENTX:GEN-0162")}`, tokens.fixer)
+    const scan = await call(
+      `/api/scan/${encodeURIComponent("RENTX:GEN-0162")}`,
+      tokens.fixer,
+    )
     assert.equal(scan.status, 200)
     assert.equal(scan.data.booking.id, tokens.bookingId)
     assert.equal(
@@ -345,7 +353,7 @@ describe("Rental operations API", { concurrency: false }, () => {
     const noPhoto = await call(
       `/api/bookings/${tokens.bookingId}/check-out`,
       tokens.fixer,
-      { method: "POST", body: { photoIds: [], checklist: { "Тос": true } } },
+      { method: "POST", body: { photoIds: [], checklist: { Тос: true } } },
     )
     assert.equal(noPhoto.status, 400)
 
@@ -387,7 +395,10 @@ describe("Rental operations API", { concurrency: false }, () => {
     const twice = await call(
       `/api/bookings/${tokens.bookingId}/check-out`,
       tokens.fixer,
-      { method: "POST", body: { photoIds: [photoId], checklist: { ok: true } } },
+      {
+        method: "POST",
+        body: { photoIds: [photoId], checklist: { ok: true } },
+      },
     )
     assert.equal(twice.status, 409)
 
@@ -419,7 +430,11 @@ describe("Rental operations API", { concurrency: false }, () => {
       tokens.renter,
       {
         method: "POST",
-        body: { category: "Эвдрэл", description: "Асахгүй байна", photoIds: [photoId] },
+        body: {
+          category: "Эвдрэл",
+          description: "Асахгүй байна",
+          photoIds: [photoId],
+        },
       },
     )
     assert.equal(report.status, 201)
@@ -427,15 +442,21 @@ describe("Rental operations API", { concurrency: false }, () => {
 
     const fixerFeed = await call("/api/me/notifications", tokens.fixer)
     assert.ok(
-      fixerFeed.data.items.some((item) => item.title === "Талбайгаас асуудал мэдэгдлээ"),
+      fixerFeed.data.items.some(
+        (item) => item.title === "Талбайгаас асуудал мэдэгдлээ",
+      ),
     )
 
     const issues = await call("/api/issues", tokens.fixer)
     assert.equal(issues.data.items.length, 1)
-    const updated = await call(`/api/issues/${report.data.issue.id}`, tokens.fixer, {
-      method: "PATCH",
-      body: { status: "resolved" },
-    })
+    const updated = await call(
+      `/api/issues/${report.data.issue.id}`,
+      tokens.fixer,
+      {
+        method: "PATCH",
+        body: { status: "resolved" },
+      },
+    )
     assert.equal(updated.data.issue.status, "resolved")
     assert.equal(
       (
@@ -544,10 +565,14 @@ describe("Rental operations API", { concurrency: false }, () => {
     )
     assert.equal(
       (
-        await call(`/api/maintenance-tasks/${crypto.randomUUID()}`, tokens.fixer, {
-          method: "PATCH",
-          body: { status: "done" },
-        })
+        await call(
+          `/api/maintenance-tasks/${crypto.randomUUID()}`,
+          tokens.fixer,
+          {
+            method: "PATCH",
+            body: { status: "done" },
+          },
+        )
       ).status,
       404,
     )
@@ -564,13 +589,20 @@ describe("Rental operations API", { concurrency: false }, () => {
     const secondCheckin = await call(
       `/api/bookings/${tokens.bookingId}/check-in`,
       tokens.fixer,
-      { method: "POST", body: { photoIds: [photoId], checklist: { ok: true } } },
+      {
+        method: "POST",
+        body: { photoIds: [photoId], checklist: { ok: true } },
+      },
     )
     assert.equal(secondCheckin.status, 409)
   })
 
   it("removes expired sessions", async () => {
-    await authStore.createSession("expired-hash", "someone", new Date(Date.now() - 1000))
+    await authStore.createSession(
+      "expired-hash",
+      "someone",
+      new Date(Date.now() - 1000),
+    )
     assert.ok((await authStore.deleteExpiredSessions()) >= 1)
   })
 

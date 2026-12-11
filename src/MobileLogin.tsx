@@ -9,9 +9,9 @@ type Role = Extract<UserRole, "manager" | "fixer" | "renter">
 type Mode = "login" | "register" | "verify-register" | "forgot" | "verify-reset"
 
 const roles: {
-  id: Role;
-  title: string;
-  description: string;
+  id: Role
+  title: string
+  description: string
 }[] = [
   {
     id: "manager",
@@ -229,20 +229,20 @@ export default function MobileLogin({
                     },
                   ]
               ).map((item) => (
-              <button
-                aria-label={`${item.title} ${item.description}`}
-                aria-pressed={role === item.id}
-                className={`login-role-option flex h-[42px] flex-1 items-center justify-center rounded-[8px] font-['Inter:Bold'] text-[12px] font-bold transition-colors ${
-                  role === item.id
-                    ? "border-2 border-[#1677a8] bg-[#e2f1f7] text-[#14212a]"
-                    : "border border-[#d6dfe4] bg-[#f6f8f9] text-[#667784]"
-                }`}
-                key={item.id}
-                onClick={() => setRole(item.id)}
-                type="button"
-              >
-                {item.title}
-              </button>
+                <button
+                  aria-label={`${item.title} ${item.description}`}
+                  aria-pressed={role === item.id}
+                  className={`login-role-option flex h-[42px] flex-1 items-center justify-center rounded-[8px] font-['Inter:Bold'] text-[12px] font-bold transition-colors ${
+                    role === item.id
+                      ? "border-2 border-[#1677a8] bg-[#e2f1f7] text-[#14212a]"
+                      : "border border-[#d6dfe4] bg-[#f6f8f9] text-[#667784]"
+                  }`}
+                  key={item.id}
+                  onClick={() => setRole(item.id)}
+                  type="button"
+                >
+                  {item.title}
+                </button>
               ))}
             </div>
             <button

@@ -27,8 +27,7 @@ export default class ErrorBoundary extends Component<
       >
         <h1 className="text-xl font-bold">Алдаа гарлаа</h1>
         <p className="text-sm text-[#42515d]">
-          Хуудсыг дахин ачаална уу. Алдаа давтагдвал дэмжлэгийн багт хандана
-          уу.
+          Хуудсыг дахин ачаална уу. Алдаа давтагдвал дэмжлэгийн багт хандана уу.
         </p>
         <button
           className="rounded-lg bg-[#1677a8] px-4 py-2 text-sm font-bold text-white"

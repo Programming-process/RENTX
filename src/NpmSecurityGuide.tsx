@@ -1,6 +1,6 @@
 type NpmSecurityGuideProps = {
-  onBack: () => void;
-};
+  onBack: () => void
+}
 
 const protections = [
   {
@@ -31,7 +31,7 @@ const protections = [
     description:
       "Use least-privilege CI permissions, keep secrets out of logs, pin trusted actions, and avoid running install scripts when the project does not need them.",
   },
-];
+]
 
 const incidentSteps = [
   {
@@ -58,7 +58,7 @@ const incidentSteps = [
     description:
       "Deploy the verified fix, monitor for suspicious activity, rotate exposed credentials, and record the incident and follow-up actions.",
   },
-];
+]
 
 export default function NpmSecurityGuide({ onBack }: NpmSecurityGuideProps) {
   return (
@@ -203,8 +203,8 @@ export default function NpmSecurityGuide({ onBack }: NpmSecurityGuideProps) {
               </h2>
               <p className="mt-2 text-sm text-[#66736b]">
                 Үйлдвэрлэлийн 3 хамаарлыг{" "}
-                <code className="font-mono">pnpm audit --prod</code>
-                {" "}командаар шалгав.
+                <code className="font-mono">pnpm audit --prod</code> командаар
+                шалгав.
               </p>
             </div>
             <span className="rounded-full bg-[#eef5eb] px-3 py-1.5 text-xs font-bold text-[#28733c]">
@@ -219,10 +219,16 @@ export default function NpmSecurityGuide({ onBack }: NpmSecurityGuideProps) {
                   <th className="px-3 py-3 font-semibold" scope="col">
                     Ноцтой байдал
                   </th>
-                  <th className="px-3 py-3 text-right font-semibold" scope="col">
+                  <th
+                    className="px-3 py-3 text-right font-semibold"
+                    scope="col"
+                  >
                     Үйлдвэрлэл
                   </th>
-                  <th className="px-3 py-3 text-right font-semibold" scope="col">
+                  <th
+                    className="px-3 py-3 text-right font-semibold"
+                    scope="col"
+                  >
                     Бүтэн төсөл
                   </th>
                 </tr>
@@ -338,10 +344,7 @@ export default function NpmSecurityGuide({ onBack }: NpmSecurityGuideProps) {
             </h3>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               {incidentSteps.map((item) => (
-                <div
-                  className="rounded-2xl bg-[#f4f7f2] p-4"
-                  key={item.step}
-                >
+                <div className="rounded-2xl bg-[#f4f7f2] p-4" key={item.step}>
                   <span className="font-mono text-xs font-bold text-[#28733c]">
                     {item.step} / RESPONSE
                   </span>
@@ -402,5 +405,5 @@ export default function NpmSecurityGuide({ onBack }: NpmSecurityGuideProps) {
         </section>
       </main>
     </div>
-  );
+  )
 }

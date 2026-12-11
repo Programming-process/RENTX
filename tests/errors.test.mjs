@@ -13,7 +13,8 @@ import {
 
 const logged = []
 const logger = {
-  error: (message, details) => logged.push({ level: "error", message, details }),
+  error: (message, details) =>
+    logged.push({ level: "error", message, details }),
   warn: (message, details) => logged.push({ level: "warn", message, details }),
 }
 
@@ -28,8 +29,7 @@ const get = async (path, options) => {
 before(async () => {
   const app = express()
   app.use(express.json())
-  const fail = (path, error) =>
-    app.get(path, (req, res, next) => next(error))
+  const fail = (path, error) => app.get(path, (req, res, next) => next(error))
   fail("/api/invalid", new ValidationError("Огноо буруу байна."))
   fail("/api/missing", new NotFoundError("Төхөөрөмж олдсонгүй"))
   fail("/api/database", new DatabaseError("connect failed for user admin"))

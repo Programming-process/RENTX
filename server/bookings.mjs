@@ -225,7 +225,10 @@ export const registerBookingRoutes = (
         }),
       )
       return res.status(201).json({
-        booking: { ...saved.booking, equipmentName: result.booking.equipmentName },
+        booking: {
+          ...saved.booking,
+          equipmentName: result.booking.equipmentName,
+        },
       })
     } catch (error) {
       return next(error)

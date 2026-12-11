@@ -48,7 +48,8 @@ const testMemoryStore =
 const localMemoryStore = process.env.LOCAL_AUTH_MEMORY === "true"
 const memoryStore = testMemoryStore || localMemoryStore
 if (localMemoryStore && !process.env.OTP_SECRET) {
-  process.env.OTP_SECRET = "local-development-only-otp-secret-not-for-production"
+  process.env.OTP_SECRET =
+    "local-development-only-otp-secret-not-for-production"
 }
 const pool = memoryStore
   ? null
@@ -240,7 +241,7 @@ registerAuthRoutes(app, {
         })
     : localMemoryStore
       ? async () => {}
-    : undefined,
+      : undefined,
   exposeVerificationCode: localMemoryStore && !mailer,
 })
 

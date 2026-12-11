@@ -165,9 +165,7 @@ export function CalendarScreen({
       return
     }
     if (!worksiteAddress.trim() || !worksiteCoordinates) {
-      setLocationMessage(
-        "Хаягаа сонгож, газрын зураг дээр pin-ээ тогтооно уу.",
-      )
+      setLocationMessage("Хаягаа сонгож, газрын зураг дээр pin-ээ тогтооно уу.")
       return
     }
 

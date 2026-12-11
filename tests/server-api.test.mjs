@@ -377,7 +377,9 @@ describe("Ops API", { concurrency: false }, () => {
       let ready = false
       while (Date.now() - started < 10000) {
         if (localServer.exitCode !== null) {
-          throw new Error(`Local backend exited before becoming ready:\n${localOutput}`)
+          throw new Error(
+            `Local backend exited before becoming ready:\n${localOutput}`,
+          )
         }
         try {
           const response = await fetch(`${localBaseUrl}/api/health`)
@@ -389,7 +391,11 @@ describe("Ops API", { concurrency: false }, () => {
           await new Promise((resolve) => setTimeout(resolve, 100))
         }
       }
-      assert.equal(ready, true, `Local backend did not become ready:\n${localOutput}`)
+      assert.equal(
+        ready,
+        true,
+        `Local backend did not become ready:\n${localOutput}`,
+      )
 
       const sendJson = (method, route, body, token) => {
         const request = jsonRequest(body)
@@ -487,10 +493,9 @@ describe("Ops API", { concurrency: false }, () => {
       assert.equal(historyResponse.status, 200)
       assert.equal(history.items[0].query, "generator")
 
-      const recoveryResponse = await postJson(
-        "/api/auth/forgot-password",
-        { email: "local@example.com" },
-      )
+      const recoveryResponse = await postJson("/api/auth/forgot-password", {
+        email: "local@example.com",
+      })
       const recovery = await recoveryResponse.json()
       assert.equal(recoveryResponse.status, 200)
       assert.match(recovery.developmentCode, /^\d{6}$/)

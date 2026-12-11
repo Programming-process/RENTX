@@ -191,7 +191,11 @@ const issueColumns = `id, booking_id AS "bookingId", equipment_id AS "equipmentI
   status, created_at AS "createdAt", updated_at AS "updatedAt"`
 const withIsoDates = (row) =>
   row
-    ? { ...row, createdAt: toIso(row.createdAt), updatedAt: toIso(row.updatedAt) }
+    ? {
+        ...row,
+        createdAt: toIso(row.createdAt),
+        updatedAt: toIso(row.updatedAt),
+      }
     : null
 
 const withTransaction = async (pool, work) => {
@@ -504,7 +508,10 @@ export const createPostgresRentalStore = (pool) => ({
        FROM check_events WHERE booking_id = $1 ORDER BY created_at`,
       [bookingId],
     )
-    return result.rows.map((row) => ({ ...row, createdAt: toIso(row.createdAt) }))
+    return result.rows.map((row) => ({
+      ...row,
+      createdAt: toIso(row.createdAt),
+    }))
   },
 
   async createIssue(issue) {
@@ -606,7 +613,10 @@ export const createPostgresRentalStore = (pool) => ({
        ORDER BY created_at DESC LIMIT 50`,
       [userId, role],
     )
-    return result.rows.map((row) => ({ ...row, createdAt: toIso(row.createdAt) }))
+    return result.rows.map((row) => ({
+      ...row,
+      createdAt: toIso(row.createdAt),
+    }))
   },
 
   async savePhoto(photo) {
@@ -635,7 +645,13 @@ export const createRentalStore = ({ pool, memoryStore }) =>
       ? createMemoryRentalStore()
       : null
 
-export const makeNotification = ({ userId = null, role = null, title, meta = "", type = "info" }) => ({
+export const makeNotification = ({
+  userId = null,
+  role = null,
+  title,
+  meta = "",
+  type = "info",
+}) => ({
   id: newId(),
   userId,
   role,

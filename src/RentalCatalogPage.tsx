@@ -51,7 +51,10 @@ export default function RentalCatalogPage({
   }, [category, search])
 
   const pageCount = Math.max(1, Math.ceil(filteredItems.length / pageSize))
-  const visibleItems = filteredItems.slice((page - 1) * pageSize, page * pageSize)
+  const visibleItems = filteredItems.slice(
+    (page - 1) * pageSize,
+    page * pageSize,
+  )
 
   return (
     <div
@@ -138,10 +141,10 @@ export default function RentalCatalogPage({
           </div>
 
           <p className="mt-5 rounded-xl bg-[#fff8e6] px-4 py-3 text-xs leading-5 text-[#6b5721]">
-            Өдөр тутмын үнийн дүн нь олон улсын USD жишигт үндэслэсэн
-            ойролцоо тооцоо бөгөөд Монгол дахь бодит үнэ биш. Ханш: 1 USD ≈
-            ₮3,599 ({USD_TO_MNT_AS_OF}); бодит үнэ, бэлэн байдлыг түрээсийн
-            хүсэлтээр баталгаажуулна.
+            Өдөр тутмын үнийн дүн нь олон улсын USD жишигт үндэслэсэн ойролцоо
+            тооцоо бөгөөд Монгол дахь бодит үнэ биш. Ханш: 1 USD ≈ ₮3,599 (
+            {USD_TO_MNT_AS_OF}); бодит үнэ, бэлэн байдлыг түрээсийн хүсэлтээр
+            баталгаажуулна.
           </p>
 
           <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -228,7 +231,9 @@ export default function RentalCatalogPage({
         </section>
       </main>
       <button
-        aria-label={isDarkMode ? "Өдрийн горимд шилжих" : "Шөнийн горимд шилжих"}
+        aria-label={
+          isDarkMode ? "Өдрийн горимд шилжих" : "Шөнийн горимд шилжих"
+        }
         className="fixed right-4 bottom-4 z-50 flex size-12 items-center justify-center rounded-full border border-white/15 bg-[#111923] text-xl text-white shadow-[0_8px_24px_rgba(0,0,0,0.25)] transition hover:scale-105"
         onClick={onToggleTheme}
         title={isDarkMode ? "Өдрийн горим" : "Шөнийн горим"}

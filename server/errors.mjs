@@ -27,12 +27,7 @@ export class DatabaseError extends AppError {
   }
 }
 
-const connectionCodes = [
-  "ECONNREFUSED",
-  "ECONNRESET",
-  "ETIMEDOUT",
-  "ENOTFOUND",
-]
+const connectionCodes = ["ECONNREFUSED", "ECONNRESET", "ETIMEDOUT", "ENOTFOUND"]
 
 // PostgreSQL uses 08xxx for connection failures and 57Pxx for shutdowns.
 const isUnavailable = (error) =>

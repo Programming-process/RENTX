@@ -25,7 +25,10 @@ export function TelemetryScreen({
       <div className="flex flex-1 flex-col gap-3 p-3">
         {readings.length ? (
           readings.map(({ equipment, metric, value }) => (
-            <Card className="flex items-center justify-between p-3" key={`${equipment.id}-${metric}`}>
+            <Card
+              className="flex items-center justify-between p-3"
+              key={`${equipment.id}-${metric}`}
+            >
               <div>
                 <p className="font-['Inter:Bold'] text-[10px] font-bold">
                   {equipment.name}
@@ -66,7 +69,9 @@ export function AnomalyScreen({
     <MobilePage current="anomaly" onNavigate={onNavigate}>
       <Header
         onBack={() => onNavigate("home")}
-        subtitle={alert ? `${alert.equipmentId} · ${alert.location}` : "Бодит мэдэгдэл"}
+        subtitle={
+          alert ? `${alert.equipmentId} · ${alert.location}` : "Бодит мэдэгдэл"
+        }
         title="Анхааруулга"
       />
       <div className="flex flex-1 flex-col gap-3 p-3">

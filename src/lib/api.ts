@@ -302,9 +302,7 @@ export const api = {
     )
 
     if (!response.ok) {
-      throw new Error(
-        await errorMessage(response, "Зураг хадгалж чадсангүй."),
-      )
+      throw new Error(await errorMessage(response, "Зураг хадгалж чадсангүй."))
     }
 
     return response.json() as Promise<{

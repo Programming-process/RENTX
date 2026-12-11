@@ -72,12 +72,15 @@ const validateChecklist = (checklist) => {
  * overdue (FR-17). Safe to call repeatedly: each booking is reminded once
  * and changes to "overdue" only once.
  */
-export const runRentalReminders = async (store, equipment, now = new Date()) => {
+export const runRentalReminders = async (
+  store,
+  equipment,
+  now = new Date(),
+) => {
   const currentDay = today(now)
   const tomorrow = addDays(currentDay, 1)
   const active = await store.listBookings({ status: "checked_out" })
-  const nameOf = (id) =>
-    equipment.find((item) => item.id === id)?.name ?? id
+  const nameOf = (id) => equipment.find((item) => item.id === id)?.name ?? id
   let reminded = 0
   let overdue = 0
 
@@ -207,7 +210,9 @@ export const registerRentalRoutes = (
         return badRequest(res, "Нэр, ангиллыг зөв оруулна уу.")
       }
       if (findEquipment(id)) {
-        return res.status(409).json({ message: "Энэ кодтой төхөөрөмж бүртгэлтэй." })
+        return res
+          .status(409)
+          .json({ message: "Энэ кодтой төхөөрөмж бүртгэлтэй." })
       }
 
       const item = {
@@ -220,7 +225,9 @@ export const registerRentalRoutes = (
         status: equipmentStatus.available,
       }
       if ((await store.saveEquipment(item)) === false) {
-        return res.status(409).json({ message: "Энэ кодтой төхөөрөмж бүртгэлтэй." })
+        return res
+          .status(409)
+          .json({ message: "Энэ кодтой төхөөрөмж бүртгэлтэй." })
       }
       equipment.push({
         ...item,
@@ -263,7 +270,9 @@ export const registerRentalRoutes = (
     asyncRoute(async (req, res) => {
       const item = equipment.find((entry) => entry.qrCode === req.params.code)
       if (!item) {
-        return res.status(404).json({ message: "QR кодод тохирох төхөөрөмж алга." })
+        return res
+          .status(404)
+          .json({ message: "QR кодод тохирох төхөөрөмж алга." })
       }
       const bookings = await store.listEquipmentBookings(item.id)
       const day = today(now())
@@ -303,11 +312,15 @@ export const registerRentalRoutes = (
       }
       const booking = await loadBooking(req, res)
       if (!booking) return undefined
-      const updated = await store.updateBookingStatus(booking.id, ["requested"], {
-        status: decision,
-        decidedBy: req.authenticatedUser.id,
-        decidedAt: now().toISOString(),
-      })
+      const updated = await store.updateBookingStatus(
+        booking.id,
+        ["requested"],
+        {
+          status: decision,
+          decidedBy: req.authenticatedUser.id,
+          decidedAt: now().toISOString(),
+        },
+      )
       if (!updated) {
         return res
           .status(409)
@@ -390,7 +403,8 @@ export const registerRentalRoutes = (
       const checklist = validateChecklist(req.body?.checklist)
       if (!checklist) return badRequest(res, "Checklist-ийг бөглөнө үү.")
       const note = cleanText(req.body?.note ?? "", 1000)
-      if (note === null) return badRequest(res, "Тайлбар 1000 тэмдэгтээс ихгүй.")
+      if (note === null)
+        return badRequest(res, "Тайлбар 1000 тэмдэгтээс ихгүй.")
 
       const result = await store.recordCheckEvent({
         event: {
@@ -582,7 +596,9 @@ export const registerRentalRoutes = (
   app.get(
     "/api/issues",
     ...guard(...staff),
-    asyncRoute(async (req, res) => res.json({ items: await store.listIssues() })),
+    asyncRoute(async (req, res) =>
+      res.json({ items: await store.listIssues() }),
+    ),
   )
 
   app.patch(
@@ -590,9 +606,15 @@ export const registerRentalRoutes = (
     ...guard(...staff),
     asyncRoute(async (req, res) => {
       if (!["open", "in_progress", "resolved"].includes(req.body?.status)) {
-        return badRequest(res, "Төлөв нь open, in_progress эсвэл resolved байна.")
+        return badRequest(
+          res,
+          "Төлөв нь open, in_progress эсвэл resolved байна.",
+        )
       }
-      const issue = await store.updateIssueStatus(req.params.id, req.body.status)
+      const issue = await store.updateIssueStatus(
+        req.params.id,
+        req.body.status,
+      )
       if (!issue) return res.status(404).json({ message: "Асуудал олдсонгүй." })
       return res.json({ issue })
     }),
@@ -621,7 +643,8 @@ export const registerRentalRoutes = (
             ? req.authenticatedUser.id
             : undefined,
       })
-      if (!task) return res.status(404).json({ message: "Даалгавар олдсонгүй." })
+      if (!task)
+        return res.status(404).json({ message: "Даалгавар олдсонгүй." })
       if (task.status === "done") {
         await setEquipmentStatus(task.equipmentId, equipmentStatus.available)
       }

@@ -125,6 +125,12 @@ export type Booking = BookingInput & {
   createdAt: string
 }
 
+export type Availability = {
+  equipmentId: string
+  status: string
+  booked: Array<{ startDate: string; endDate: string; status: string }>
+}
+
 export type WorksiteLocation = {
   address: string
   coordinates: Coordinates
@@ -230,6 +236,11 @@ export const api = {
     request<{ items: Booking[] }>("/bookings", {
       headers: { Authorization: `Bearer ${token}` },
     }),
+  getAvailability: (equipmentId: string, token: string) =>
+    request<Availability>(
+      `/equipment/${encodeURIComponent(equipmentId)}/availability`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    ),
   getWorksiteLocation: (token: string) =>
     request<{ location: WorksiteLocation | null }>("/worksite-location", {
       headers: { Authorization: `Bearer ${token}` },

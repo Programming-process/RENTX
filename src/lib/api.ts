@@ -158,18 +158,38 @@ export type DashboardResponse = {
   supportTeam: SupportTeamMember[]
 }
 
+// The API answers failures with { message }. Anything else (an empty body or a
+// proxy's HTML page) must not reach the screen.
+const errorMessage = async (response: Response, fallback: string) => {
+  const body = (await response.json().catch(() => null)) as {
+    message?: unknown
+  } | null
+  return typeof body?.message === "string" ? body.message : fallback
+}
+
 const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
-  const response = await fetch(`/api${path}`, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(init?.headers ?? {}),
-    },
-  })
+  let response: Response
+  try {
+    response = await fetch(`/api${path}`, {
+      ...init,
+      headers: {
+        "Content-Type": "application/json",
+        ...(init?.headers ?? {}),
+      },
+    })
+  } catch {
+    throw new Error(
+      "Сервертэй холбогдож чадсангүй. Интернэт холболтоо шалгана уу.",
+    )
+  }
 
   if (!response.ok) {
-    const text = await response.text()
-    throw new Error(text || "Request failed")
+    throw new Error(
+      await errorMessage(
+        response,
+        "Хүсэлт амжилтгүй боллоо. Дахин оролдоно уу.",
+      ),
+    )
   }
 
   return response.json() as Promise<T>
@@ -282,11 +302,8 @@ export const api = {
     )
 
     if (!response.ok) {
-      const payload = (await response.json()) as { message?: unknown }
       throw new Error(
-        typeof payload.message === "string"
-          ? payload.message
-          : "Зураг хадгалж чадсангүй.",
+        await errorMessage(response, "Зураг хадгалж чадсангүй."),
       )
     }
 

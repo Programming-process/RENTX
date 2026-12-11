@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { promisify } from "node:util";
 import { requireAuthenticatedUser, requireRole } from "./auth-middleware.mjs";
+import { logger } from "./logger.mjs";
 
 const scrypt = promisify(crypto.scrypt);
 const verificationLifetimeMs = 10 * 60 * 1000;
@@ -200,7 +201,9 @@ export const registerAuthRoutes = (
       try {
         await sendVerificationCode(normalizedEmail, code, "register");
       } catch (error) {
-        console.error("Registration verification email delivery failed", error);
+        logger.error("Registration verification email delivery failed", {
+          error: error.stack,
+        });
         return res.status(503).json({
           message: "Имэйл код илгээж чадсангүй. Дараа дахин оролдоно уу.",
         });
@@ -297,7 +300,9 @@ export const registerAuthRoutes = (
         try {
           await sendVerificationCode(email, code, "reset-password");
         } catch (error) {
-          console.error("Password recovery email delivery failed", error);
+          logger.error("Password recovery email delivery failed", {
+            error: error.stack,
+          });
           return res.status(503).json({
             message: "Имэйл код илгээж чадсангүй. Дараа дахин оролдоно уу.",
           });

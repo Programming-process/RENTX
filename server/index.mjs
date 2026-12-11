@@ -25,6 +25,14 @@ import {
 } from "./search-history.mjs"
 import { createRentalStore } from "./rental-store.mjs"
 import {
+  DatabaseError,
+  NotFoundError,
+  ValidationError,
+  apiNotFoundHandler,
+  createErrorHandler,
+} from "./errors.mjs"
+import { logger } from "./logger.mjs"
+import {
   qrCodeFor,
   registerRentalRoutes,
   runRentalReminders,
@@ -216,7 +224,7 @@ const mailer = smtpConfigured
 registerAuthRoutes(app, {
   store: authStore ?? {
     async createUser() {
-      throw new Error("DATABASE_URL is not configured")
+      throw new DatabaseError("DATABASE_URL is not configured")
     },
   },
   sendVerificationCode: mailer
@@ -274,9 +282,7 @@ app.get("/api/equipment", async (req, res, next) => {
 app.get("/api/equipment/:id", async (req, res, next) => {
   const item = equipment.find((entry) => entry.id === req.params.id)
 
-  if (!item) {
-    return res.status(404).json({ message: "Төхөөрөмж олдсонгүй" })
-  }
+  if (!item) return next(new NotFoundError("Төхөөрөмж олдсонгүй"))
 
   try {
     const [itemWithPhoto] = await equipmentWithPhotoUrls([item])
@@ -298,6 +304,10 @@ app.post("/api/support", (req, res) => {
   const { message = "Тусламжийн хүсэлт илгээгдлээ", team = "support" } =
     req.body ?? {}
 
+  if (typeof message !== "string" || message.length > 1000) {
+    throw new ValidationError("Мессеж 1000 тэмдэгтээс урт байж болохгүй.")
+  }
+
   return res.json({
     ok: true,
     message,
@@ -307,19 +317,8 @@ app.post("/api/support", (req, res) => {
   })
 })
 
-app.use((error, req, res, next) => {
-  console.error("API request failed", error)
-  if (res.headersSent) return next(error)
-  if (error.status === 413) {
-    return res
-      .status(413)
-      .json({ message: "Зургийн хэмжээ 5 МБ-аас хэтэрч болохгүй." })
-  }
-  if (error.status === 400) {
-    return res.status(400).json({ message: "Хүсэлтийн өгөгдөл буруу байна." })
-  }
-  return res.status(500).json({ message: "Серверийн алдаа гарлаа." })
-})
+app.use("/api", apiNotFoundHandler)
+app.use(createErrorHandler(logger))
 
 const startServer = async () => {
   if (!authStore) {
@@ -363,7 +362,9 @@ const startServer = async () => {
     Promise.all([
       authStore.deleteExpiredSessions(),
       rentalStore ? runRentalReminders(rentalStore, equipment) : null,
-    ]).catch((error) => console.error("Housekeeping failed", error))
+    ]).catch((error) =>
+      logger.error("Housekeeping failed", { error: error.stack }),
+    )
   runHousekeeping()
   setInterval(runHousekeeping, 60 * 60 * 1000).unref()
 
@@ -378,7 +379,7 @@ if (
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
   startServer().catch(async (error) => {
-    console.error("Ops backend failed to start", error)
+    logger.error("Ops backend failed to start", { error: error.stack })
     if (pool) await pool.end()
     process.exitCode = 1
   })

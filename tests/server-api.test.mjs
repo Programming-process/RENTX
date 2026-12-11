@@ -291,6 +291,27 @@ describe("Ops API", { concurrency: false }, () => {
     })
   }
 
+  // Буруу хаяг HTML хуудас биш, монгол тайлбартай JSON буцаана.
+  it("answers an unknown API path with a JSON 404", async () => {
+    const { response, data } = await requestJson("/api/no-such-route")
+
+    assert.equal(response.status, 404)
+    assert.equal(data.message, "Хүссэн хаяг олдсонгүй.")
+  })
+
+  // Хэт урт эсвэл текст биш мессежийг тайлбартай нь татгалзана.
+  for (const message of ["x".repeat(1001), 42]) {
+    it(`rejects an invalid support message of type ${typeof message}`, async () => {
+      const { response, data } = await requestJson(
+        "/api/support",
+        jsonRequest({ message }),
+      )
+
+      assert.equal(response.status, 400)
+      assert.equal(data.message, "Мессеж 1000 тэмдэгтээс урт байж болохгүй.")
+    })
+  }
+
   it("rejects a primitive JSON body through the JSON parser", async () => {
     const response = await fetch(`${baseUrl}/api/support`, {
       method: "POST",

@@ -431,8 +431,9 @@ export function EquipmentScreen({
   onSelectEquipment: (id: string) => void
   userToken?: string
 }) {
-  const [activeFilter, setActiveFilter] =
-    useState<"all" | "ready" | "rented" | "alert">("all")
+  const [activeFilter, setActiveFilter] = useState<
+    "all" | "ready" | "rented" | "alert"
+  >("all")
   const [activeCategory, setActiveCategory] = useState("Бүгд")
   const [searchText, setSearchText] = useState("")
   const [searchTerm, setSearchTerm] = useState("")

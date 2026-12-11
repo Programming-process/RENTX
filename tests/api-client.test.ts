@@ -129,25 +129,40 @@ describe("api client", () => {
     },
   )
 
-  // Сервер алдаа буцаахад клиент хариуны мэдээллийг алдаа болгон дамжуулна.
-  it("throws the response body for failed requests", async () => {
+  // Сервер алдаа буцаахад хэрэглэгч JSON биш, зөвхөн мессежийг харна.
+  it("throws the server's message for failed requests", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(response({ message: "Denied" }, 401)),
     )
 
-    await expect(api.health()).rejects.toThrow('{"message":"Denied"}')
+    await expect(api.health()).rejects.toThrow(/^Denied$/)
   })
 
-  // Алдааны хариу хоосон үед ойлгомжтой ерөнхий алдааны мессеж хэрэглэнэ.
-  it("uses a fallback error when a failed response has no body", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
-        new Response("", {
-          status: 500,
-          statusText: "Internal Server Error",
-        }),
-      ))
+  // Хоосон, HTML эсвэл мессежгүй хариуд ойлгомжтой ерөнхий алдаа харуулна.
+  it.each(["", "<html>Bad gateway</html>", '{"error":1}', "null"])(
+    "uses a readable fallback for the failed body %j",
+    async (body) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(new Response(body, { status: 502 })),
+      )
 
-    await expect(api.health()).rejects.toThrow("Request failed")
+      await expect(api.health()).rejects.toThrow(
+        "Хүсэлт амжилтгүй боллоо. Дахин оролдоно уу.",
+      )
+    },
+  )
+
+  // Сүлжээ тасарсан үед "Failed to fetch" биш монгол тайлбар харуулна.
+  it("explains a network failure", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+    )
+
+    await expect(api.health()).rejects.toThrow(
+      "Сервертэй холбогдож чадсангүй. Интернэт холболтоо шалгана уу.",
+    )
   })
 })

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import type { Screen } from "../data"
-import { api, type BookingInput } from "../../lib/api"
+import { api, type Availability, type BookingInput } from "../../lib/api"
 import { GoogleMapPicker, type MapCoordinates } from "../GoogleMapPicker"
 import { Card, Header, MobilePage, StatusPill } from "../ui"
 
@@ -58,6 +58,8 @@ export function CalendarScreen({
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [locationMessage, setLocationMessage] = useState("")
   const [isSavingLocation, setIsSavingLocation] = useState(false)
+  const [bookedPeriods, setBookedPeriods] = useState<Availability["booked"]>([])
+  const [availabilityError, setAvailabilityError] = useState("")
 
   const daysInMonth = new Date(selectedYear, selectedMonth + 1, 0).getDate()
   const firstWeekday = new Date(selectedYear, selectedMonth, 1).getDay()
@@ -95,6 +97,35 @@ export function CalendarScreen({
       active = false
     }
   }, [sessionToken])
+
+  useEffect(() => {
+    setBookedPeriods([])
+    setAvailabilityError("")
+    if (!sessionToken || !equipmentId) return
+
+    let active = true
+    api
+      .getAvailability(equipmentId, sessionToken)
+      .then(({ booked }) => {
+        if (active) setBookedPeriods(booked)
+      })
+      .catch(() => {
+        if (active) {
+          setAvailabilityError("Захиалгатай өдрүүдийг ачаалж чадсангүй.")
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [equipmentId, sessionToken])
+
+  // Dates are "YYYY-MM-DD", so string comparison follows calendar order. The
+  // overlap rule matches the server: both ends of a period are inclusive.
+  const overlapsBooking = (from: string, to: string) =>
+    bookedPeriods.some(
+      (period) => period.startDate <= to && period.endDate >= from,
+    )
 
   const changeMonth = (offset: number) => {
     const date = new Date(selectedYear, selectedMonth + offset, 1)
@@ -134,9 +165,7 @@ export function CalendarScreen({
       return
     }
     if (!worksiteAddress.trim() || !worksiteCoordinates) {
-      setLocationMessage(
-        "Хаягаа сонгож, газрын зураг дээр pin-ээ тогтооно уу.",
-      )
+      setLocationMessage("Хаягаа сонгож, газрын зураг дээр pin-ээ тогтооно уу.")
       return
     }
 
@@ -169,6 +198,14 @@ export function CalendarScreen({
     }
     if (!equipmentId) {
       setSubmitError("Захиалах төхөөрөмжөө эхлээд сонгоно уу.")
+      return
+    }
+    if (
+      overlapsBooking(formatInputDate(selectedDate), formatInputDate(endDate))
+    ) {
+      setSubmitError(
+        "Сонгосон хугацаанд захиалгатай өдөр байна. Өөр огноо сонгоно уу.",
+      )
       return
     }
     if (!worksiteAddress.trim()) {
@@ -209,7 +246,7 @@ export function CalendarScreen({
     <MobilePage current="calendar" onNavigate={onNavigate}>
       <Header
         onBack={() => onNavigate("detail")}
-        subtitle="DRL-UB-0247 · Өрмийн машин"
+        subtitle={equipmentId ?? "Төхөөрөмж сонгоогүй"}
         title="Захиалгын хуанли"
       />
       <div className="flex flex-1 flex-col gap-3 p-3">
@@ -282,15 +319,22 @@ export function CalendarScreen({
             ))}
             {calendarDays.map((day) => {
               const isSelected = selectedDay === day
+              const date = formatInputDate(
+                new Date(selectedYear, selectedMonth, day),
+              )
+              const isBooked = overlapsBooking(date, date)
 
               return (
                 <button
                   aria-pressed={isSelected}
                   className={`rounded-lg py-2 text-center ${
-                    isSelected
-                      ? "bg-[#1677a8] text-white"
-                      : "bg-[#f4f7f8] text-[#14212a]"
+                    isBooked
+                      ? "cursor-not-allowed bg-[#fdecea] text-[#b42318] line-through"
+                      : isSelected
+                        ? "bg-[#1677a8] text-white"
+                        : "bg-[#f4f7f8] text-[#14212a]"
                   }`}
+                  disabled={isBooked}
                   key={day}
                   onClick={() => setSelectedDay(day)}
                   type="button"
@@ -305,10 +349,21 @@ export function CalendarScreen({
                   <span className="block font-['Roboto_Mono:Bold'] text-[11px] font-bold">
                     {String(day).padStart(2, "0")}
                   </span>
+                  {isBooked && <span className="sr-only"> захиалгатай</span>}
                 </button>
               )
             })}
           </div>
+          {bookedPeriods.length > 0 && (
+            <p className="mt-2 text-[9px] text-[#b42318]">
+              Улаанаар зурсан өдрүүд захиалгатай.
+            </p>
+          )}
+          {availabilityError && (
+            <p aria-live="polite" className="mt-2 text-[9px] text-[#b42318]">
+              {availabilityError}
+            </p>
+          )}
         </Card>
         <Card className="p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">

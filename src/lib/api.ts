@@ -52,6 +52,11 @@ type AuthResponse = {
   session: Session
 }
 
+type VerificationCodeResponse = {
+  message: string
+  developmentCode?: string
+}
+
 type RegistrationCodeInput = {
   email: string
   code: string
@@ -120,6 +125,12 @@ export type Booking = BookingInput & {
   createdAt: string
 }
 
+export type Availability = {
+  equipmentId: string
+  status: string
+  booked: Array<{ startDate: string; endDate: string; status: string }>
+}
+
 export type WorksiteLocation = {
   address: string
   coordinates: Coordinates
@@ -147,18 +158,38 @@ export type DashboardResponse = {
   supportTeam: SupportTeamMember[]
 }
 
+// The API answers failures with { message }. Anything else (an empty body or a
+// proxy's HTML page) must not reach the screen.
+const errorMessage = async (response: Response, fallback: string) => {
+  const body = (await response.json().catch(() => null)) as {
+    message?: unknown
+  } | null
+  return typeof body?.message === "string" ? body.message : fallback
+}
+
 const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
-  const response = await fetch(`/api${path}`, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(init?.headers ?? {}),
-    },
-  })
+  let response: Response
+  try {
+    response = await fetch(`/api${path}`, {
+      ...init,
+      headers: {
+        "Content-Type": "application/json",
+        ...(init?.headers ?? {}),
+      },
+    })
+  } catch {
+    throw new Error(
+      "Сервертэй холбогдож чадсангүй. Интернэт холболтоо шалгана уу.",
+    )
+  }
 
   if (!response.ok) {
-    const text = await response.text()
-    throw new Error(text || "Request failed")
+    throw new Error(
+      await errorMessage(
+        response,
+        "Хүсэлт амжилтгүй боллоо. Дахин оролдоно уу.",
+      ),
+    )
   }
 
   return response.json() as Promise<T>
@@ -173,7 +204,7 @@ export const api = {
     email: string
     password: string
   }) =>
-    request<{ message: string }>("/auth/register/request-code", {
+    request<VerificationCodeResponse>("/auth/register/request-code", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
@@ -188,7 +219,7 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   forgotPassword: (payload: { email: string }) =>
-    request<{ message: string }>("/auth/forgot-password", {
+    request<VerificationCodeResponse>("/auth/forgot-password", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
@@ -225,6 +256,11 @@ export const api = {
     request<{ items: Booking[] }>("/bookings", {
       headers: { Authorization: `Bearer ${token}` },
     }),
+  getAvailability: (equipmentId: string, token: string) =>
+    request<Availability>(
+      `/equipment/${encodeURIComponent(equipmentId)}/availability`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    ),
   getWorksiteLocation: (token: string) =>
     request<{ location: WorksiteLocation | null }>("/worksite-location", {
       headers: { Authorization: `Bearer ${token}` },
@@ -266,12 +302,7 @@ export const api = {
     )
 
     if (!response.ok) {
-      const payload = (await response.json()) as { message?: unknown }
-      throw new Error(
-        typeof payload.message === "string"
-          ? payload.message
-          : "Зураг хадгалж чадсангүй.",
-      )
+      throw new Error(await errorMessage(response, "Зураг хадгалж чадсангүй."))
     }
 
     return response.json() as Promise<{

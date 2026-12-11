@@ -6,12 +6,16 @@
   "scripts": {
     "dev": "concurrently -k \"npm run dev:server\" \"npm run dev:web\"",
     "dev:web": "vite",
-    "dev:server": "node --env-file-if-exists=.env server/index.mjs",
+    "dev:server": "LOCAL_AUTH_MEMORY=true node --env-file-if-exists=.env server/index.mjs",
     "build": "vite build",
     "start": "node server/index.mjs",
     "preview": "vite preview",
-    "format": "oxfmt",
-    "test": "node --test tests/server-api.test.mjs tests/auth.test.mjs tests/equipment-photos.test.mjs tests/equipment-locations.test.mjs tests/search-history.test.mjs tests/bookings.test.mjs && vitest run",
+    "format": "oxfmt src server tests",
+    "format:check": "oxfmt --check src server tests",
+    "lint": "oxlint src server tests",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run test:server && vitest run",
+    "test:server": "node --test tests/*.test.mjs",
     "test:unit": "vitest run",
     "test:coverage": "vitest run --coverage"
   },
@@ -21,7 +25,8 @@
     "nodemailer": "^10.5.0",
     "pg": "^8.23.1",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "winston": "^3.19.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",
@@ -35,7 +40,8 @@
     "@vitest/coverage-v8": "4.1.0",
     "concurrently": "^9.2.0",
     "jsdom": "26.1.0",
-    "oxfmt": "^0.2.0",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
     "tailwindcss": "^4.0.0",
     "typescript": "^5.7.0",
     "vite": "^8.0.5",

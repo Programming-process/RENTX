@@ -232,8 +232,7 @@ const equipmentPhotos: Record<string, string> = {
   "Cordless screwdriver / Impact driver":
     "/assets/equipment-catalog/precision-screwdriver.png",
   Drill: "/assets/equipment-catalog/drill.png",
-  "Hammer drill / Rotary hammer":
-    "/assets/equipment-catalog/perforator.png",
+  "Hammer drill / Rotary hammer": "/assets/equipment-catalog/perforator.png",
   "Core drill": "/assets/equipment-catalog/diamond-drill-rig.png",
   "Angle grinder": "/assets/equipment-catalog/metal-bandsaw.png",
   "Circular saw": "/assets/equipment-catalog/electric-saw.png",

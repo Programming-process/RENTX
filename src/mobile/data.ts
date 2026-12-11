@@ -1,6 +1,21 @@
 import type { DashboardResponse } from "../lib/api"
 
-export type Screen = "login" | "home" | "profile" | "equipment" | "detail" | "calendar" | "map" | "scanner" | "checkout" | "checkin" | "telemetry" | "anomaly" | "support" | "notifications" | "security"
+export type Screen =
+  | "login"
+  | "home"
+  | "profile"
+  | "equipment"
+  | "detail"
+  | "calendar"
+  | "map"
+  | "scanner"
+  | "checkout"
+  | "checkin"
+  | "telemetry"
+  | "anomaly"
+  | "support"
+  | "notifications"
+  | "security"
 
 export const fallbackDashboard: DashboardResponse = {
   summary: {

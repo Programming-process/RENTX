@@ -1,9 +1,4 @@
-import {
-  cleanup,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react"
+import { cleanup, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { api } from "../src/lib/api"
@@ -43,9 +38,7 @@ describe("MobileLogin", () => {
     await user.click(screen.getByRole("button", { name: /^Менежер Тайлан/ }))
     await user.type(screen.getByLabelText("Имэйл хаяг"), "test@example.com")
     await user.type(screen.getByLabelText("Нууц үг"), "secure-password")
-    await user.click(
-      screen.getByRole("button", { name: "Менежерээр нэвтрэх" }),
-    )
+    await user.click(screen.getByRole("button", { name: "Менежерээр нэвтрэх" }))
 
     await waitFor(() => expect(onLogin).toHaveBeenCalledWith(loginResult))
     expect(login).toHaveBeenCalledWith({
@@ -64,9 +57,7 @@ describe("MobileLogin", () => {
     await user.click(screen.getByRole("button", { name: /^Менежер Тайлан/ }))
     await user.type(screen.getByLabelText("Имэйл хаяг"), "test@example.com")
     await user.type(screen.getByLabelText("Нууц үг"), "wrong-password")
-    await user.click(
-      screen.getByRole("button", { name: "Менежерээр нэвтрэх" }),
-    )
+    await user.click(screen.getByRole("button", { name: "Менежерээр нэвтрэх" }))
 
     expect(await screen.findByText("Invalid credentials")).toBeInTheDocument()
     expect(
@@ -83,21 +74,20 @@ describe("MobileLogin", () => {
     await user.click(screen.getByRole("button", { name: /^Менежер Тайлан/ }))
     await user.type(screen.getByLabelText("Имэйл хаяг"), "test@example.com")
     await user.type(screen.getByLabelText("Нууц үг"), "wrong-password")
-    await user.click(
-      screen.getByRole("button", { name: "Менежерээр нэвтрэх" }),
-    )
+    await user.click(screen.getByRole("button", { name: "Менежерээр нэвтрэх" }))
 
     expect(
       await screen.findByText("Нэвтрэх үед алдаа гарлаа."),
     ).toBeInTheDocument()
   })
 
-  it("registers an individual, verifies the emailed code, and signs in", async () => {
+  it("uses the local registration code to verify and sign in", async () => {
     const user = userEvent.setup()
     const onLogin = vi.fn()
-    const register = vi
-      .spyOn(api, "register")
-      .mockResolvedValue({ message: "Check your email" })
+    const register = vi.spyOn(api, "register").mockResolvedValue({
+      message: "Check your email",
+      developmentCode: "123456",
+    })
     const verify = vi
       .spyOn(api, "verifyRegistrationCode")
       .mockResolvedValue(loginResult)
@@ -118,10 +108,8 @@ describe("MobileLogin", () => {
       email: "test@example.com",
       password: "secure-password",
     })
-    await user.type(screen.getByLabelText("Баталгаажуулах код"), "123456")
-    await user.click(
-      screen.getByRole("button", { name: "Код баталгаажуулах" }),
-    )
+    expect(screen.getByLabelText("Баталгаажуулах код")).toHaveValue("123456")
+    await user.click(screen.getByRole("button", { name: "Код баталгаажуулах" }))
 
     await waitFor(() => expect(onLogin).toHaveBeenCalledWith(loginResult))
     expect(verify).toHaveBeenCalledWith({
@@ -146,9 +134,7 @@ describe("MobileLogin", () => {
     })
     expect(individualOption).toHaveAttribute("aria-pressed", "true")
     expect(companyOption).toHaveAttribute("aria-pressed", "false")
-    await user.click(
-      companyOption,
-    )
+    await user.click(companyOption)
     expect(companyOption).toHaveAttribute("aria-pressed", "true")
     expect(individualOption).toHaveAttribute("aria-pressed", "false")
     await user.type(screen.getByLabelText("Нэр"), "Test User")
@@ -167,9 +153,10 @@ describe("MobileLogin", () => {
 
   it("sends a password recovery code and resets the password", async () => {
     const user = userEvent.setup()
-    const forgotPassword = vi
-      .spyOn(api, "forgotPassword")
-      .mockResolvedValue({ message: "Code sent" })
+    const forgotPassword = vi.spyOn(api, "forgotPassword").mockResolvedValue({
+      message: "Code sent",
+      developmentCode: "654321",
+    })
     const resetPassword = vi
       .spyOn(api, "resetPassword")
       .mockResolvedValue({ message: "Password changed" })
@@ -183,7 +170,7 @@ describe("MobileLogin", () => {
 
     expect(await screen.findByText("Code sent")).toBeInTheDocument()
     expect(forgotPassword).toHaveBeenCalledWith({ email: "test@example.com" })
-    await user.type(screen.getByLabelText("Баталгаажуулах код"), "654321")
+    expect(screen.getByLabelText("Баталгаажуулах код")).toHaveValue("654321")
     await user.type(screen.getByLabelText("Шинэ нууц үг"), "new-password")
     await user.click(screen.getByRole("button", { name: "Нууц үг шинэчлэх" }))
 

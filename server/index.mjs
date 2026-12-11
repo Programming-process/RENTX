@@ -5,7 +5,7 @@ import cors from "cors"
 import express from "express"
 import nodemailer from "nodemailer"
 import pg from "pg"
-import { registerAuthRoutes } from "./auth-routes.mjs"
+import { ensureBootstrapAdmin, registerAuthRoutes } from "./auth-routes.mjs"
 import {
   createMemoryAuthStore,
   createPostgresAuthStore,
@@ -23,6 +23,20 @@ import {
   initializeSearchHistoryStore,
   registerSearchHistoryRoutes,
 } from "./search-history.mjs"
+import { createRentalStore } from "./rental-store.mjs"
+import {
+  DatabaseError,
+  NotFoundError,
+  ValidationError,
+  apiNotFoundHandler,
+  createErrorHandler,
+} from "./errors.mjs"
+import { logger } from "./logger.mjs"
+import {
+  qrCodeFor,
+  registerRentalRoutes,
+  runRentalReminders,
+} from "./rental-routes.mjs"
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -31,12 +45,18 @@ const port = Number(process.env.PORT || 4000)
 const distPath = path.join(__dirname, "..", "dist")
 const testMemoryStore =
   process.env.NODE_ENV === "test" && process.env.AUTH_TEST_MEMORY === "true"
-const pool = testMemoryStore
+const localMemoryStore = process.env.LOCAL_AUTH_MEMORY === "true"
+const memoryStore = testMemoryStore || localMemoryStore
+if (localMemoryStore && !process.env.OTP_SECRET) {
+  process.env.OTP_SECRET =
+    "local-development-only-otp-secret-not-for-production"
+}
+const pool = memoryStore
   ? null
   : process.env.DATABASE_URL
     ? new pg.Pool({ connectionString: process.env.DATABASE_URL })
     : null
-const authStore = testMemoryStore
+const authStore = memoryStore
   ? createMemoryAuthStore()
   : pool
     ? createPostgresAuthStore(pool)
@@ -118,19 +138,30 @@ const equipment = [
   },
 ]
 
+for (const item of equipment) item.qrCode = qrCodeFor(item.id)
+
+const rentalStore = createRentalStore({ pool, memoryStore })
+
 const { equipmentWithPhotoUrls } = registerEquipmentPhotoRoutes(app, {
   equipment,
   pool,
   authStore,
-  testMemoryStore,
+  memoryStore,
 })
-registerSearchHistoryRoutes(app, { pool, authStore, testMemoryStore })
-registerBookingRoutes(app, { pool, authStore, equipment, testMemoryStore })
+registerSearchHistoryRoutes(app, { pool, authStore, memoryStore })
+registerBookingRoutes(app, {
+  pool,
+  authStore,
+  equipment,
+  memoryStore,
+  rentalStore,
+})
+registerRentalRoutes(app, { store: rentalStore, authStore, equipment })
 registerEquipmentLocationRoutes(app, {
   pool,
   authStore,
   equipment,
-  testMemoryStore,
+  memoryStore,
 })
 
 const alerts = []
@@ -194,7 +225,7 @@ const mailer = smtpConfigured
 registerAuthRoutes(app, {
   store: authStore ?? {
     async createUser() {
-      throw new Error("DATABASE_URL is not configured")
+      throw new DatabaseError("DATABASE_URL is not configured")
     },
   },
   sendVerificationCode: mailer
@@ -208,7 +239,10 @@ registerAuthRoutes(app, {
               : "Түрээс Ops нууц үг сэргээх код",
           text: `Таны нэг удаагийн код: ${code}\n\nКод 10 минутын хугацаанд хүчинтэй бөгөөд 5 удаагийн оролдлоготой.\n\nХэрэв та энэ хүсэлтийг илгээгээгүй бол энэ имэйлийг үл тооно уу.`,
         })
-    : undefined,
+    : localMemoryStore
+      ? async () => {}
+      : undefined,
+  exposeVerificationCode: localMemoryStore && !mailer,
 })
 
 if (existsSync(distPath)) {
@@ -249,9 +283,7 @@ app.get("/api/equipment", async (req, res, next) => {
 app.get("/api/equipment/:id", async (req, res, next) => {
   const item = equipment.find((entry) => entry.id === req.params.id)
 
-  if (!item) {
-    return res.status(404).json({ message: "Төхөөрөмж олдсонгүй" })
-  }
+  if (!item) return next(new NotFoundError("Төхөөрөмж олдсонгүй"))
 
   try {
     const [itemWithPhoto] = await equipmentWithPhotoUrls([item])
@@ -273,6 +305,10 @@ app.post("/api/support", (req, res) => {
   const { message = "Тусламжийн хүсэлт илгээгдлээ", team = "support" } =
     req.body ?? {}
 
+  if (typeof message !== "string" || message.length > 1000) {
+    throw new ValidationError("Мессеж 1000 тэмдэгтээс урт байж болохгүй.")
+  }
+
   return res.json({
     ok: true,
     message,
@@ -282,19 +318,8 @@ app.post("/api/support", (req, res) => {
   })
 })
 
-app.use((error, req, res, next) => {
-  console.error("API request failed", error)
-  if (res.headersSent) return next(error)
-  if (error.status === 413) {
-    return res
-      .status(413)
-      .json({ message: "Зургийн хэмжээ 5 МБ-аас хэтэрч болохгүй." })
-  }
-  if (error.status === 400) {
-    return res.status(400).json({ message: "Хүсэлтийн өгөгдөл буруу байна." })
-  }
-  return res.status(500).json({ message: "Серверийн алдаа гарлаа." })
-})
+app.use("/api", apiNotFoundHandler)
+app.use(createErrorHandler(logger))
 
 const startServer = async () => {
   if (!authStore) {
@@ -313,9 +338,40 @@ const startServer = async () => {
     await initializeEquipmentLocationStore(pool)
     await initializeSearchHistoryStore(pool)
     await initializeBookingStore(pool)
+    const registry = await rentalStore.initialize(equipment)
+    for (const row of registry) {
+      const item = equipment.find((entry) => entry.id === row.id)
+      if (item) {
+        Object.assign(item, { status: row.status, qrCode: row.qrCode })
+      } else {
+        equipment.push({
+          ...row,
+          meta: row.id,
+          assignee: "",
+          tenant: "",
+          due: "",
+          telemetry: { vibration: null, temperature: null, rpm: null },
+          live: false,
+        })
+      }
+    }
   }
-  return app.listen(port, "0.0.0.0", () => {
-    console.log(`Ops backend listening on http://0.0.0.0:${port}`)
+  const admin = await ensureBootstrapAdmin(authStore)
+  if (admin) console.log(`Created administrator ${admin.email}`)
+
+  const runHousekeeping = () =>
+    Promise.all([
+      authStore.deleteExpiredSessions(),
+      rentalStore ? runRentalReminders(rentalStore, equipment) : null,
+    ]).catch((error) =>
+      logger.error("Housekeeping failed", { error: error.stack }),
+    )
+  runHousekeeping()
+  setInterval(runHousekeeping, 60 * 60 * 1000).unref()
+
+  const host = localMemoryStore ? "127.0.0.1" : "0.0.0.0"
+  return app.listen(port, host, () => {
+    console.log(`Ops backend listening on http://${host}:${port}`)
   })
 }
 
@@ -324,7 +380,7 @@ if (
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
   startServer().catch(async (error) => {
-    console.error("Ops backend failed to start", error)
+    logger.error("Ops backend failed to start", { error: error.stack })
     if (pool) await pool.end()
     process.exitCode = 1
   })
